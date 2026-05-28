@@ -60,6 +60,9 @@ export async function exchangeCode(code: string): Promise<CRMTokens> {
 
 /**
  * Create a contact/lead in the client's CRM sub-account.
+ * Accepts either an OAuth access token OR a Private Integration Token (PIT).
+ * Returns `id` (or `null` if the create returned a dedup hit — caller can still
+ * proceed with the existing contact via `existingId`).
  */
 export async function createContact(
   accessToken: string,
@@ -88,10 +91,76 @@ export async function createContact(
   });
 
   if (!res.ok) {
-    const error = await res.text();
-    throw new Error(`CRM contact creation error: ${error}`);
+    const errorText = await res.text();
+    // Dedup hit — CRM returns 400 with the existing contact id in the meta block
+    try {
+      const errJson = JSON.parse(errorText);
+      const existingId = errJson?.meta?.contactId;
+      if (existingId) return { id: existingId };
+    } catch {
+      /* fall through */
+    }
+    throw new Error(`CRM contact creation error: ${errorText}`);
   }
 
   const data = await res.json();
   return { id: data.contact.id };
+}
+
+/**
+ * Attach a note to a contact. Used to preserve the user's message body — the
+ * CRM contact record doesn't have a free-text field, so the message goes in
+ * a timestamped note instead.
+ */
+export async function addContactNote(
+  accessToken: string,
+  contactId: string,
+  body: string,
+  userId?: string,
+): Promise<void> {
+  const res = await fetch(`${CRM_API_BASE}/contacts/${contactId}/notes`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+      Version: CRM_VERSION,
+    },
+    body: JSON.stringify({ body, userId: userId || undefined }),
+  });
+
+  if (!res.ok) {
+    // Non-fatal — log and continue. The lead is still captured.
+    console.error("[crm.addContactNote] failed:", await res.text());
+  }
+}
+
+/**
+ * Send a transactional email to a contact via the CRM Conversations API.
+ * This goes through the location's configured email sender (so deliverability
+ * matches whatever the CRM sub-account has set up).
+ */
+export async function sendContactEmail(
+  accessToken: string,
+  contactId: string,
+  email: { subject: string; html: string; from?: string },
+): Promise<void> {
+  const res = await fetch(`${CRM_API_BASE}/conversations/messages`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+      Version: CRM_VERSION,
+    },
+    body: JSON.stringify({
+      type: "Email",
+      contactId,
+      subject: email.subject,
+      html: email.html,
+      ...(email.from ? { fromEmail: email.from } : {}),
+    }),
+  });
+
+  if (!res.ok) {
+    console.error("[crm.sendContactEmail] failed:", await res.text());
+  }
 }
