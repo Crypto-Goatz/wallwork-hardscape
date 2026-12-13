@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-session";
 import { NextRequest, NextResponse } from "next/server";
 import { createSpreadsheet } from "@/lib/setup/sheet-creator";
 import { createDriveFolders } from "@/lib/setup/drive-setup";
@@ -26,6 +27,8 @@ function decodeCredentials(base64Key: string): object {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = await requireAdmin(req);
+  if (denied) return denied;
   try {
     const body = await req.json();
     const { action } = body;

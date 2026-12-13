@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-session";
 import { NextRequest, NextResponse } from "next/server";
 import {
   getSheetData,
@@ -51,6 +52,12 @@ export async function GET(req: NextRequest) {
  */
 export async function POST(req: NextRequest) {
   const body = await req.json();
+
+  // The public contact form posts here; every other write is the admin's.
+  if (body?.type !== "contact_submission") {
+    const denied = await requireAdmin(req);
+    if (denied) return denied;
+  }
 
   // Handle contact form submissions
   if (body.type === "contact_submission") {
@@ -149,6 +156,8 @@ export async function POST(req: NextRequest) {
  * Update an existing sheet row
  */
 export async function PUT(req: NextRequest) {
+  const denied = await requireAdmin(req);
+  if (denied) return denied;
   const { sheet, rowIndex, data } = await req.json();
 
   if (!sheet || !VALID_SHEETS.includes(sheet)) {
@@ -173,6 +182,8 @@ export async function PUT(req: NextRequest) {
  * Delete a sheet row
  */
 export async function DELETE(req: NextRequest) {
+  const denied = await requireAdmin(req);
+  if (denied) return denied;
   const sheet = req.nextUrl.searchParams.get("sheet") as SheetName | null;
   const rowIndex = parseInt(
     req.nextUrl.searchParams.get("rowIndex") || "",

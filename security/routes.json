@@ -1,0 +1,18 @@
+{
+ "_about": "Every API route and who may call it. Checked by scripts/check-route-auth.mjs on every build. access: admin (requireAdmin from lib/admin-session.ts) | public (needs a reason). A route serving both lists admin and says which methods are public.",
+ "markers": { "admin": ["requireAdmin\\("] },
+ "routes": {
+  "app/api/auth/route.ts": { "access": "public", "why": "admin sign-in: checks the password, sets the signed admin cookie" },
+  "app/api/webhook/route.ts": { "access": "public", "why": "public estimate form, forwards to the site's CRM inbound webhook" },
+  "app/api/homeshow/route.ts": { "access": "public", "why": "public home-show sign-up form, forwards to the CRM inbound webhook" },
+  "app/api/apps/submit/route.ts": { "access": "public", "why": "public form submissions for the site's published custom apps" },
+  "app/api/content/route.ts": { "access": "admin", "why": "GET is public site content and POST type=contact_submission is the public contact form; every other write needs the admin" },
+  "app/api/media/route.ts": { "access": "admin", "why": "GET lists public gallery images; upload and delete need the admin" },
+  "app/api/setup/route.ts": { "access": "admin", "why": "setup wizard: writes project settings and redeploys" },
+  "app/api/setup/import/route.ts": { "access": "admin", "why": "setup wizard site import with AI" },
+  "app/api/ai/generate/route.ts": { "access": "admin", "why": "admin AI writer on the site's key" },
+  "app/api/apps/generate/route.ts": { "access": "admin", "why": "admin AI app builder on the site's key" },
+  "app/api/crm/connect/route.ts": { "access": "admin", "why": "admin starts the CRM connection" },
+  "app/api/crm/callback/route.ts": { "access": "admin", "why": "CRM OAuth return lands in the admin's signed-in browser and stores tokens" }
+ }
+}

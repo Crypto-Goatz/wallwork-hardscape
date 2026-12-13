@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-session";
 import { NextRequest, NextResponse } from "next/server";
 import { generateContent } from "@/lib/gemini";
 
@@ -70,6 +71,8 @@ const SCHEMA_PROMPT = [
  * Use Gemini AI to generate an AppDefinition from user input.
  */
 export async function POST(req: NextRequest) {
+  const denied = await requireAdmin(req);
+  if (denied) return denied;
   try {
     const { input } = await req.json();
 

@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-session";
 import { NextRequest, NextResponse } from "next/server";
 import { exchangeCode } from "@/lib/crm";
 import { getSheetsClient } from "@/lib/google/auth";
@@ -7,6 +8,8 @@ import { getSheetsClient } from "@/lib/google/auth";
  * OAuth callback — exchanges code for tokens and stores them in the site_config sheet
  */
 export async function GET(req: NextRequest) {
+  const denied = await requireAdmin(req);
+  if (denied) return denied;
   const code = req.nextUrl.searchParams.get("code");
 
   if (!code) {

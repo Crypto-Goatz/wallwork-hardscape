@@ -1,35 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
-
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin";
-const SESSION_SECRET = process.env.SESSION_SECRET || "default-secret";
-
-function hashToken(password: string): string {
-  // Simple hash for session token — not crypto-grade, but sufficient for admin password auth
-  let hash = 0;
-  const str = password + SESSION_SECRET;
-  for (let i = 0; i < str.length; i++) {
-    const char = str.charCodeAt(i);
-    hash = (hash << 5) - hash + char;
-    hash |= 0;
-  }
-  return Math.abs(hash).toString(36);
-}
+import { ADMIN_COOKIE, ADMIN_MAX_AGE, createAdminToken, isAdminRequest, passwordMatches } from "@/lib/admin-session";
 
 export async function POST(req: NextRequest) {
-  const { password } = await req.json();
+  const { password } = await req.json().catch(() => ({ password: undefined }));
 
-  if (password !== ADMIN_PASSWORD) {
+  if (!(await passwordMatches(password))) {
+    // A short fixed pause makes guessing the password slow.
+    await new Promise((r) => setTimeout(r, 750));
     return NextResponse.json({ error: "Invalid password" }, { status: 401 });
   }
 
-  const token = hashToken(password);
+  const token = await createAdminToken();
+  if (!token) return NextResponse.json({ error: "Admin sign-in is not configured" }, { status: 500 });
   const cookieStore = await cookies();
-  cookieStore.set("admin_session", token, {
+  cookieStore.set(ADMIN_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
-    maxAge: 60 * 60 * 24 * 7, // 7 days
+    maxAge: ADMIN_MAX_AGE,
     path: "/",
   });
 
@@ -38,22 +27,13 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE() {
   const cookieStore = await cookies();
-  cookieStore.delete("admin_session");
+  cookieStore.delete(ADMIN_COOKIE);
   return NextResponse.json({ success: true });
 }
 
-export async function GET() {
-  const cookieStore = await cookies();
-  const session = cookieStore.get("admin_session");
-
-  if (!session) {
+export async function GET(req: NextRequest) {
+  if (!(await isAdminRequest(req))) {
     return NextResponse.json({ authenticated: false }, { status: 401 });
   }
-
-  const expectedToken = hashToken(ADMIN_PASSWORD);
-  if (session.value !== expectedToken) {
-    return NextResponse.json({ authenticated: false }, { status: 401 });
-  }
-
   return NextResponse.json({ authenticated: true });
 }

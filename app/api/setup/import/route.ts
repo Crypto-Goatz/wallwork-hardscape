@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-session";
 import { NextRequest, NextResponse } from "next/server";
 import {
   crawlSite,
@@ -22,6 +23,8 @@ function json(data: object, status = 200) {
  * - write:   Write extracted content to Google Sheets
  */
 export async function POST(req: NextRequest) {
+  const denied = await requireAdmin(req);
+  if (denied) return denied;
   try {
     const contentType = req.headers.get("content-type") || "";
 

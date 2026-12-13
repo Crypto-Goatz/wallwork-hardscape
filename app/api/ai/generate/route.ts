@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-session";
 import { NextRequest, NextResponse } from "next/server";
 import { generateContent, generateBlogPost, generateSEO } from "@/lib/gemini";
 
@@ -8,6 +9,8 @@ import { generateContent, generateBlogPost, generateSEO } from "@/lib/gemini";
  * Body: { prompt: string, type?: "general" | "blog" | "seo", context?: string }
  */
 export async function POST(req: NextRequest) {
+  const denied = await requireAdmin(req);
+  if (denied) return denied;
   try {
     const { prompt, type = "general", context = "" } = await req.json();
 

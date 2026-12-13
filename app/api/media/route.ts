@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-session";
 import { NextRequest, NextResponse } from "next/server";
 import { listFiles, uploadFile, deleteFile } from "@/lib/google/drive";
 
@@ -22,6 +23,8 @@ export async function GET(req: NextRequest) {
  * Upload an image to Drive (FormData with "file" and optional "subfolder")
  */
 export async function POST(req: NextRequest) {
+  const denied = await requireAdmin(req);
+  if (denied) return denied;
   try {
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
@@ -46,6 +49,8 @@ export async function POST(req: NextRequest) {
  * Delete an image from Drive
  */
 export async function DELETE(req: NextRequest) {
+  const denied = await requireAdmin(req);
+  if (denied) return denied;
   const fileId = req.nextUrl.searchParams.get("fileId");
 
   if (!fileId) {
